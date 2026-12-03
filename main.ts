@@ -3,8 +3,10 @@
 // (game/index.html and its ES modules, no library and no network request), and the program
 // hands it in. It copies game/ and screenshots/ from beside this file to /output and writes
 // /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
-// A top-down 2D circuit racer: countdown lights, 3 laps against 3 AI rivals, checkpoint
-// anti-cheat lap counting, off-track slowdown, drifting, a minimap and a finish screen.
+// A top-down 2D circuit racer: countdown lights, 3 laps against 3 AI rivals on a circuit
+// with a signature 180-degree Sunset Hairpin, checkpoint anti-cheat lap counting, off-track
+// slowdown, drifting that leaves skid marks, brake lights, speed streaks, four cars with
+// four different silhouettes, a minimap and a finish screen.
 // Put 3 or 4 PNG or JPEG screenshots in screenshots/ (the first by name is the cover).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
