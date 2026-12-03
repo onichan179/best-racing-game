@@ -190,6 +190,33 @@ test('the handbrake sharpens the turn: more heading change while drifting', () =
   assert.ok(drifting > normal, `drift turn ${drifting.toFixed(2)} should beat normal turn ${normal.toFixed(2)}`);
 });
 
+test('drifting leaves skid marks on the asphalt', () => {
+  const world = freshWorld();
+  world.reset();
+  world.state.phase = PHASE_RACING;
+  const player = world.state.player;
+  const track = world.track;
+  const p = track.pointAt(100);
+  player.x = p.x;
+  player.y = p.y;
+  player.angle = track.headingAt(100);
+  player.vx = Math.cos(player.angle) * 300;
+  player.vy = Math.sin(player.angle) * 300;
+  for (let i = 0; i < 60; i += 1) world.step(STEP, { up: true, down: false, steer: 1, drift: true });
+  const marks = world.state.skids.filter((s) => s.active).length;
+  assert.ok(marks > 0, `drifting should leave skid marks, got ${marks}`);
+});
+
+test('braking lights the brake-lights flag, coasting clears it', () => {
+  const world = freshWorld();
+  world.reset();
+  world.state.phase = PHASE_RACING;
+  world.step(STEP, { up: false, down: true, steer: 0, drift: false });
+  assert.equal(world.state.player.braking, true);
+  world.step(STEP, FULL);
+  assert.equal(world.state.player.braking, false);
+});
+
 test('two cars that overlap are pushed apart', () => {
   const world = freshWorld();
   world.reset();
