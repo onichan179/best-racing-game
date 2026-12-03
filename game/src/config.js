@@ -13,21 +13,28 @@ export const TOTAL_LAPS = 3;
 export const CHECKPOINTS = 8;
 
 /** The circuit, as control points for a closed Catmull-Rom spline (clockwise, y down). The
- *  start/finish straight is the top straight, heading east. */
+ *  start/finish straight is the top straight, heading east. The shape is the race's signature:
+ *  a long top straight, a fast right-hand kink, then the Sunset Hairpin — a tight 180-degree
+ *  loop at the bottom-right that the cars brake hard for — a bottom sweeper and a climbing
+ *  left side. No two legs run closer than the track is wide, so the loop never overlaps. */
 export const TRACK_WIDTH = 110;
 export const TRACK_POINTS = [
-  [640, 128],
-  [905, 138],
-  [1062, 222],
-  [1122, 382],
-  [1022, 522],
-  [862, 592],
-  [640, 560],
-  [468, 602],
-  [282, 560],
-  [158, 432],
-  [168, 262],
-  [332, 148],
+  [560, 118],
+  [850, 108],
+  [1020, 148],
+  [1108, 258],
+  [1102, 420],
+  [1042, 556],
+  [922, 612],
+  [828, 522],
+  [856, 428],
+  [700, 438],
+  [522, 472],
+  [362, 542],
+  [198, 518],
+  [142, 378],
+  [172, 218],
+  [360, 132],
 ];
 
 export const CAR = {
@@ -66,12 +73,14 @@ export const GO_FLASH = 0.9;
 /** How far ahead, in px along the track, a driver aims; and how far ahead it reads a corner. */
 export const AI = { lookahead: 130, cornerLookahead: 230 };
 
-/** The four cars: the player starts 3rd on the grid, behind the two quicker rivals. */
+/** The four cars: the player starts 3rd on the grid, behind the two quicker rivals. Each car
+ *  has its own silhouette (`shape`) so the field is told apart by outline, not just colour:
+ *  the player's open-wheeler, AZURA's sleek GT, VIOLET's rounded coupe, MOSS's boxy stocker. */
 export const CARS = [
-  { name: 'AZURA', color: '#2fd4c4', dark: '#0f7d74', lane: -26, speedFactor: 1.0 },
-  { name: 'VIOLET', color: '#b678f2', dark: '#6b3aa8', lane: 26, speedFactor: 0.95 },
-  { name: 'YOU', color: '#ffb020', dark: '#b97a06', lane: -26, speedFactor: 1.0 },
-  { name: 'MOSS', color: '#7ddc4f', dark: '#4a8f2a', lane: 26, speedFactor: 0.9 },
+  { name: 'AZURA', color: '#2fd4c4', dark: '#0f7d74', lane: -26, speedFactor: 1.0, shape: 'sleek' },
+  { name: 'VIOLET', color: '#b678f2', dark: '#6b3aa8', lane: 26, speedFactor: 0.95, shape: 'round' },
+  { name: 'YOU', color: '#ffb020', dark: '#b97a06', lane: -26, speedFactor: 1.0, shape: 'f1' },
+  { name: 'MOSS', color: '#7ddc4f', dark: '#4a8f2a', lane: 26, speedFactor: 0.9, shape: 'boxy' },
 ];
 export const PLAYER_INDEX = 2;
 

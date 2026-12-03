@@ -130,22 +130,29 @@ export function createWorld(random) {
       lane: CARS[i].lane,
       speedFactor: CARS[i].speedFactor,
       baseFactor: CARS[i].speedFactor,
+      shape: CARS[i].shape,
       isPlayer: i === PLAYER_INDEX,
       x: 0, y: 0, angle: 0, vx: 0, vy: 0,
       speed: 0, speedKmh: 0,
       s: 0, lap: 1, lapsDone: 0, sectorMask: 0,
       lapStart: 0, lapTimes: [], finishTime: 0, finished: false,
-      offTrack: false, drifting: false, dustTimer: 0,
+      offTrack: false, drifting: false, braking: false, dustTimer: 0, skidTimer: 0,
     });
   }
   const dust = [];
   for (let i = 0; i < 120; i += 1) dust.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 4, smoke: false });
+
+  // Skid marks: dark stamps a drifting car's rear wheels leave on the asphalt, fading over
+  // a few seconds, so a drift reads on the track long after the smoke clears.
+  const skids = [];
+  for (let i = 0; i < 240; i += 1) skids.push({ active: false, x: 0, y: 0, angle: 0, life: 0, max: 3 });
 
   const state = {
     track,
     cars,
     player: cars[PLAYER_INDEX],
     dust,
+    skids,
     phase: PHASE_COUNTDOWN,
     countdown: 0,
     goFlash: 0,
@@ -178,11 +185,13 @@ export function createWorld(random) {
     car.finished = false;
     car.offTrack = false;
     car.drifting = false;
+    car.braking = false;
   }
 
   function reset() {
     for (let i = 0; i < cars.length; i += 1) gridPlace(cars[i], i);
     for (const p of dust) p.active = false;
+    for (const s of skids) s.active = false;
     state.phase = PHASE_COUNTDOWN;
     state.countdown = 0;
     state.goFlash = 0;
@@ -243,7 +252,10 @@ export function createWorld(random) {
       up: forward < targetSpeed,
       down: forward > targetSpeed + 40,
       steer,
-      drift: Math.abs(diff) > 0.55 && forward > 250,
+      // Drift the sharp corners: the tail hangs out, the car rotates faster, and the
+      // drift leaves smoke and skid marks. The bar is low enough that the hairpin
+      // always drifts, high enough that the fast kink only drifts when committed.
+      drift: Math.abs(diff) > 0.38 && forward > 250,
     };
   }
 
@@ -259,11 +271,30 @@ export function createWorld(random) {
       p.vx = (random() - 0.5) * 30 - car.vx * 0.1;
       p.vy = (random() - 0.5) * 30 - car.vy * 0.1;
       p.life = 0;
-      p.max = smoke ? 0.7 : 0.9;
-      p.size = smoke ? 7 + random() * 6 : 5 + random() * 6;
+      p.max = smoke ? 0.9 : 0.9;
+      p.size = smoke ? 9 + random() * 7 : 5 + random() * 6;
       p.smoke = smoke;
       return;
     }
+  }
+
+  /** One skid stamp under a rear wheel: the oldest faded stamp is reused when the pool runs out. */
+  function spawnSkid(x, y, angle) {
+    let slot = null;
+    for (let i = 0; i < skids.length; i += 1) {
+      if (!skids[i].active) {
+        slot = skids[i];
+        break;
+      }
+      if (slot === null || skids[i].life > slot.life) slot = skids[i];
+    }
+    if (slot === null) return;
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.angle = angle;
+    slot.life = 0;
+    slot.max = 4;
   }
 
   /** One car's physics for a step. `input` is { up, down, steer (-1..1), drift }. */
@@ -318,6 +349,16 @@ export function createWorld(random) {
     if (car.dustTimer <= 0 && ((car.offTrack && car.speed > 60) || car.drifting)) {
       spawnDust(car, car.drifting && !car.offTrack);
       car.dustTimer = 0.05;
+    }
+
+    // Skid marks: while the tail hangs out, each rear wheel stamps the asphalt.
+    car.skidTimer -= dt;
+    if (car.drifting && car.skidTimer <= 0) {
+      const backX = car.x - fwdX * (CAR.length / 2);
+      const backY = car.y - fwdY * (CAR.length / 2);
+      spawnSkid(backX + rightX * 8, backY + rightY * 8, car.angle);
+      spawnSkid(backX - rightX * 8, backY - rightY * 8, car.angle);
+      car.skidTimer = 0.04;
     }
   }
 
@@ -379,6 +420,11 @@ export function createWorld(random) {
         p.life += dt;
         if (p.life >= p.max) p.active = false;
       }
+      for (const s of skids) {
+        if (!s.active) continue;
+        s.life += dt;
+        if (s.life >= s.max) s.active = false;
+      }
       return events;
     }
 
@@ -395,6 +441,7 @@ export function createWorld(random) {
 
     for (const car of cars) {
       const input = car.isPlayer ? playerInput : driveInput(car);
+      car.braking = input.down;
       const prevS = car.s;
       integrate(car, input, dt);
       const near = track.nearest(car.x, car.y);
@@ -441,6 +488,11 @@ export function createWorld(random) {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.life >= p.max) p.active = false;
+    }
+    for (const s of skids) {
+      if (!s.active) continue;
+      s.life += dt;
+      if (s.life >= s.max) s.active = false;
     }
 
     updatePositions();

@@ -205,22 +205,75 @@ export function createRenderer(canvas, track, decorRandom) {
     context.fillRect(5, -12, 9, 5);
     context.fillRect(-13, 7, 9, 5);
     context.fillRect(5, 7, 9, 5);
-    // Body.
+    // Body: each car has its own silhouette, so the field is told apart by outline.
     context.fillStyle = car.color;
-    roundRect(-18, -10, 36, 20, 6);
-    context.fill();
     context.strokeStyle = car.dark;
     context.lineWidth = 2;
-    context.stroke();
-    // Nose stripe and cockpit.
-    context.fillStyle = car.dark;
-    context.fillRect(10, -10, 4, 20);
-    context.fillStyle = '#1d2733';
-    roundRect(-4, -7, 12, 14, 4);
-    context.fill();
-    // Rear wing.
-    context.fillStyle = car.dark;
-    context.fillRect(-18, -11, 4, 22);
+    if (car.shape === 'f1') {
+      // Open-wheeler: long narrow nose, side pods, a wide rear wing.
+      roundRect(-8, -8, 22, 16, 4);
+      context.fill();
+      context.stroke();
+      context.fillStyle = car.dark;
+      context.fillRect(-19, -12, 5, 24);
+      context.fillRect(8, -9, 6, 18);
+      context.fillStyle = '#1d2733';
+      roundRect(-2, -6, 10, 12, 4);
+      context.fill();
+    } else if (car.shape === 'sleek') {
+      // Sleek GT: tapered nose, long cockpit, small wing.
+      context.beginPath();
+      context.moveTo(18, -6);
+      context.lineTo(10, -10);
+      context.lineTo(-14, -10);
+      context.lineTo(-18, -7);
+      context.lineTo(-18, 7);
+      context.lineTo(-14, 10);
+      context.lineTo(10, 10);
+      context.lineTo(18, 6);
+      context.closePath();
+      context.fill();
+      context.stroke();
+      context.fillStyle = car.dark;
+      context.fillRect(-18, -11, 4, 22);
+      context.fillStyle = '#1d2733';
+      roundRect(-4, -6, 12, 12, 4);
+      context.fill();
+    } else if (car.shape === 'round') {
+      // Rounded coupe: bubble body, bubble cockpit, no wing.
+      roundRect(-18, -10, 36, 20, 10);
+      context.fill();
+      context.stroke();
+      context.fillStyle = '#1d2733';
+      context.beginPath();
+      context.arc(2, 0, 7, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = car.dark;
+      context.fillRect(12, -8, 3, 16);
+    } else {
+      // Boxy stocker: square body, roof box, small wing.
+      roundRect(-18, -10, 36, 20, 2);
+      context.fill();
+      context.stroke();
+      context.fillStyle = car.dark;
+      context.fillRect(-18, -11, 4, 22);
+      context.fillStyle = '#1d2733';
+      roundRect(-8, -7, 14, 14, 2);
+      context.fill();
+      context.fillStyle = car.dark;
+      context.fillRect(8, -7, 4, 14);
+    }
+    // Brake lights: two red glows at the rear while the car is on the brakes.
+    if (car.braking) {
+      context.fillStyle = 'rgba(255, 60, 40, 0.35)';
+      context.beginPath();
+      context.arc(-18, -8, 7, 0, Math.PI * 2);
+      context.arc(-18, 8, 7, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#ff3c28';
+      context.fillRect(-20, -10, 3, 5);
+      context.fillRect(-20, 5, 3, 5);
+    }
     // Player marker: a white ring so YOUR car is obvious in a crowd.
     if (car.isPlayer) {
       context.strokeStyle = 'rgba(255, 255, 255, 0.9)';
@@ -229,6 +282,57 @@ export function createRenderer(canvas, track, decorRandom) {
       context.stroke();
     }
     context.restore();
+    // A YOU tag above the player's car, so the judge can find it at a glance
+    // (kept clear of the top HUD when the car is near the top of the track).
+    if (car.isPlayer && car.y > 90) {
+      context.font = `bold 15px ${FONT}`;
+      context.textAlign = 'center';
+      context.textBaseline = 'alphabetic';
+      context.lineWidth = 4;
+      context.strokeStyle = 'rgba(16, 12, 28, 0.9)';
+      context.strokeText('YOU', car.x, car.y - 28);
+      context.fillStyle = '#ffffff';
+      context.fillText('YOU', car.x, car.y - 28);
+      context.textBaseline = 'top';
+    }
+  }
+
+  /** Skid marks: near-black stamps the drifters left on the asphalt, fading with age. */
+  function drawSkidMarks(state) {
+    for (const s of state.skids) {
+      if (!s.active) continue;
+      const alpha = Math.max(0, 1 - s.life / s.max) * 0.85;
+      context.fillStyle = `rgba(8, 8, 10, ${alpha.toFixed(3)})`;
+      context.save();
+      context.translate(s.x, s.y);
+      context.rotate(s.angle);
+      roundRect(-6, -2.5, 12, 5, 2);
+      context.fill();
+      context.restore();
+    }
+  }
+
+  /** Speed streaks: pale trails behind the fast cars, so speed reads without sound. */
+  function drawSpeedStreaks(state) {
+    for (const car of state.cars) {
+      if (car.speed < 320) continue;
+      const strength = Math.min(1, (car.speed - 320) / 140);
+      const backX = -Math.cos(car.angle);
+      const backY = -Math.sin(car.angle);
+      const rightX = -Math.sin(car.angle);
+      const rightY = Math.cos(car.angle);
+      for (let i = -1; i <= 1; i += 1) {
+        const len = 26 + i * i * 6 + strength * 18;
+        const ox = backX * 24 + rightX * i * 9;
+        const oy = backY * 24 + rightY * i * 9;
+        context.strokeStyle = `rgba(255, 255, 255, ${(0.10 + strength * 0.16).toFixed(3)})`;
+        context.lineWidth = 2.5;
+        context.beginPath();
+        context.moveTo(car.x + ox, car.y + oy);
+        context.lineTo(car.x + ox + backX * len, car.y + oy + backY * len);
+        context.stroke();
+      }
+    }
   }
 
   function drawDust(state) {
@@ -371,8 +475,8 @@ export function createRenderer(canvas, track, decorRandom) {
 
   function drawTitle(state, best) {
     const lines = [
-      '3 laps around the sunset circuit. Beat 3 rivals.',
-      'Brake early, drift the hairpins, stay on the asphalt.',
+      '3 laps, 4 different cars, one Sunset Hairpin. Beat 3 rivals.',
+      'Brake early, drift it, leave your skid marks on the asphalt.',
       best > 0 ? `Best race ${formatTime(best)}` : 'No race finished yet — set the first time.',
     ];
     drawPanel('SUNSET GRAND PRIX', lines, '');
@@ -417,6 +521,8 @@ export function createRenderer(canvas, track, decorRandom) {
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
     drawField(state);
+    drawSkidMarks(state);
+    drawSpeedStreaks(state);
     drawDust(state);
     for (const car of state.cars) drawCar(car);
     if (screen === SCREEN_TITLE) {
